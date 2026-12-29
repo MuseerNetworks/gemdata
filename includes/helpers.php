@@ -84,6 +84,18 @@ function e(?string $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+function is_valid_https_url(string $url): bool
+{
+    if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+        return false;
+    }
+
+    $parts = parse_url($url);
+    return is_array($parts)
+        && strtolower((string) ($parts['scheme'] ?? '')) === 'https'
+        && !empty($parts['host']);
+}
+
 function csp_nonce(): string
 {
     if (empty($GLOBALS['__gemdata_csp_nonce'])) {
@@ -163,7 +175,11 @@ function base32_encode_secret(string $bytes): string
 function base32_decode_secret(string $secret): string
 {
     $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-    $secret = strtoupper(preg_replace('/[^A-Z2-7]/i', '', $secret) ?? '');
+    $secret = strtoupper(trim($secret));
+    $secret = rtrim($secret, '=');
+    if ($secret === '' || preg_match('/[^A-Z2-7]/', $secret)) {
+        return '';
+    }
     $bits = '';
     for ($i = 0, $length = strlen($secret); $i < $length; $i++) {
         $position = strpos($alphabet, $secret[$i]);
@@ -184,7 +200,14 @@ function totp_code(string $secret, ?int $timeSlice = null): string
 {
     $timeSlice ??= (int) floor(time() / 30);
     $key = base32_decode_secret($secret);
-    $hash = hash_hmac('sha1', pack('N*', 0) . pack('N*', $timeSlice), $key, true);
+    if ($key === '') {
+        return '';
+    }
+    // RFC 6238 uses an unsigned 64-bit big-endian moving counter.
+    $counterHigh = (int) floor($timeSlice / 4294967296);
+    $counterLow = $timeSlice % 4294967296;
+    $counter = pack('N2', $counterHigh, $counterLow);
+    $hash = hash_hmac('sha1', $counter, $key, true);
     $offset = ord(substr($hash, -1)) & 0x0F;
     $value = (((ord($hash[$offset]) & 0x7F) << 24) | ((ord($hash[$offset + 1]) & 0xFF) << 16) | ((ord($hash[$offset + 2]) & 0xFF) << 8) | (ord($hash[$offset + 3]) & 0xFF)) % 1000000;
     return str_pad((string) $value, 6, '0', STR_PAD_LEFT);
