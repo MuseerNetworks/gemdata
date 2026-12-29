@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/includes/bootstrap.php';
 
+// The root route is session-sensitive; never let a cached redirect or page
+// make an old admin/user session appear to control a fresh visit.
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
+
 if (admin_user()) {
     redirect(base_url('admin/dashboard.php'));
 }
