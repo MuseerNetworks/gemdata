@@ -24,6 +24,16 @@ if ($secret === '') {
     $secret = base32_encode_secret(random_bytes(20));
     db()->execute('UPDATE admins SET two_factor_secret = :secret WHERE id = :id', ['secret' => $secret, 'id' => (int) $pendingAdmin['id']]);
 }
+
+// Temporary diagnostic: never log the raw TOTP secret or submitted code.
+app_logger()->info('Temporary admin 2FA diagnostic', [
+    'admin_id' => (int) $pendingAdmin['id'],
+    'request_method' => $_SERVER['REQUEST_METHOD'] ?? 'UNKNOWN',
+    'secret_fingerprint_prefix' => substr(hash('sha256', $secret), 0, 16),
+    'unix_time' => time(),
+    'time_slice' => (int) floor(time() / 30),
+    'enrollment' => $isEnrollment,
+]);
 if (is_post()) {
     verify_csrf();
     $submittedCode = (string) ($_POST['code'] ?? '');
