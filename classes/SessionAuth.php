@@ -101,7 +101,9 @@ class SessionAuth
 
     private function adminRequiresTwoFactor(array $admin): bool
     {
-        return false;
+        return (bool) config('security.admin_2fa_enabled', false)
+            || (int) ($admin['two_factor_enabled'] ?? 0) === 1
+            || ($admin['role_slug'] ?? '') === 'super_admin';
     }
 
     public function pendingTwoFactorAdmin(): ?array
