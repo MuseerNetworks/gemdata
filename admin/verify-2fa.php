@@ -26,14 +26,23 @@ if ($secret === '') {
 }
 
 // Temporary diagnostic: never log the raw TOTP secret or submitted code.
-app_logger()->info('Temporary admin 2FA diagnostic', [
+$twoFactorDiagnostic = [
     'admin_id' => (int) $pendingAdmin['id'],
     'request_method' => $_SERVER['REQUEST_METHOD'] ?? 'UNKNOWN',
     'secret_fingerprint_prefix' => substr(hash('sha256', $secret), 0, 16),
     'unix_time' => time(),
     'time_slice' => (int) floor(time() / 30),
     'enrollment' => $isEnrollment,
-]);
+];
+app_logger()->info('Temporary admin 2FA diagnostic', $twoFactorDiagnostic);
+$twoFactorDiagnosticLog = (string) config('app.bootstrap_log_file', '');
+if ($twoFactorDiagnosticLog !== '') {
+    @file_put_contents(
+        $twoFactorDiagnosticLog,
+        '[GemData 2FA diagnostic][' . gmdate('c') . '] ' . json_encode($twoFactorDiagnostic, JSON_UNESCAPED_SLASHES) . PHP_EOL,
+        FILE_APPEND | LOCK_EX
+    );
+}
 if (is_post()) {
     verify_csrf();
     $submittedCode = (string) ($_POST['code'] ?? '');
