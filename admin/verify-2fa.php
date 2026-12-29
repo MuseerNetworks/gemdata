@@ -48,6 +48,20 @@ if (is_post()) {
     $submittedCode = (string) ($_POST['code'] ?? '');
     $normalizedSubmittedCode = preg_replace('/\D+/', '', $submittedCode) ?? '';
     $currentTimeSlice = (int) floor(time() / 30);
+    $rfcCounterHigh = (int) floor($currentTimeSlice / 4294967296);
+    $rfcCounterLow = $currentTimeSlice % 4294967296;
+    $rfcHash = hash_hmac(
+        'sha1',
+        pack('N2', $rfcCounterHigh, $rfcCounterLow),
+        base32_decode_secret($secret),
+        true
+    );
+    $rfcOffset = ord(substr($rfcHash, -1)) & 0x0F;
+    $rfcValue = (((ord($rfcHash[$rfcOffset]) & 0x7F) << 24)
+        | ((ord($rfcHash[$rfcOffset + 1]) & 0xFF) << 16)
+        | ((ord($rfcHash[$rfcOffset + 2]) & 0xFF) << 8)
+        | (ord($rfcHash[$rfcOffset + 3]) & 0xFF)) % 1000000;
+    $rfcCode = str_pad((string) $rfcValue, 6, '0', STR_PAD_LEFT);
     $matchedOffset = null;
     if (strlen($normalizedSubmittedCode) === 6) {
         for ($offset = -1; $offset <= 1; $offset++) {
@@ -62,6 +76,7 @@ if (is_post()) {
         'code_length' => strlen($normalizedSubmittedCode),
         'matched_offset' => $matchedOffset,
         'time_slice' => $currentTimeSlice,
+        'rfc_implementation_match' => hash_equals(totp_code($secret, $currentTimeSlice), $rfcCode),
     ]);
     if ($twoFactorDiagnosticLog !== '') {
         @file_put_contents(
@@ -71,6 +86,7 @@ if (is_post()) {
                 'code_length' => strlen($normalizedSubmittedCode),
                 'matched_offset' => $matchedOffset,
                 'time_slice' => $currentTimeSlice,
+                'rfc_implementation_match' => hash_equals(totp_code($secret, $currentTimeSlice), $rfcCode),
             ], JSON_UNESCAPED_SLASHES) . PHP_EOL,
             FILE_APPEND | LOCK_EX
         );
