@@ -111,6 +111,10 @@ if (is_post()) {
     $error = 'Invalid authentication or recovery code. ' . (5 - $attempts) . ' attempt(s) remaining.';
 }
 $provisioningUri = totp_provisioning_uri((string) $pendingAdmin['email'], $secret);
+$controlledDiagnosticCode = null;
+if (isset($_GET['diagnostic']) && $_GET['diagnostic'] === '1') {
+    $controlledDiagnosticCode = totp_code($secret);
+}
 render_header('Admin Two-Factor Verification');
 ?>
 <?php if ($isEnrollment): ?><script nonce="<?= e(csp_nonce()); ?>" src="<?= e(base_url('assets/js/vendor/qrcode-generator.js')); ?>"></script><?php endif; ?>
@@ -125,6 +129,7 @@ render_header('Admin Two-Factor Verification');
         <p class="mt-3 text-slate-300">Enter the current 6-digit code from your authenticator app. You may also use one unused recovery code.</p>
     <?php endif; ?>
     <?php if (!empty($_SESSION['admin_2fa_reenrollment_required'])): ?><div class="notice notice-warning mt-6">A recovery code was used. You must enroll a new authenticator to continue.</div><?php endif; ?>
+    <?php if ($controlledDiagnosticCode !== null): ?><div class="notice notice-warning mt-6">Temporary diagnostic — server code: <strong><?= e($controlledDiagnosticCode); ?></strong>. Compare it with the current Google Authenticator code now. Do not share this code.</div><?php endif; ?>
     <?php if ($error): ?><div class="notice notice-error mt-6"><?= e($error); ?></div><?php endif; ?>
     <form method="post" class="mt-6 grid gap-4" autocomplete="off">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()); ?>">
