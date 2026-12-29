@@ -25,73 +25,10 @@ if ($secret === '') {
     db()->execute('UPDATE admins SET two_factor_secret = :secret WHERE id = :id', ['secret' => $secret, 'id' => (int) $pendingAdmin['id']]);
 }
 
-// Temporary diagnostic: never log the raw TOTP secret or submitted code.
-$twoFactorDiagnostic = [
-    'admin_id' => (int) $pendingAdmin['id'],
-    'request_method' => $_SERVER['REQUEST_METHOD'] ?? 'UNKNOWN',
-    'secret_fingerprint_prefix' => substr(hash('sha256', $secret), 0, 16),
-    'unix_time' => time(),
-    'time_slice' => (int) floor(time() / 30),
-    'enrollment' => $isEnrollment,
-];
-app_logger()->info('Temporary admin 2FA diagnostic', $twoFactorDiagnostic);
-$twoFactorDiagnosticLog = (string) config('app.bootstrap_log_file', '');
-if ($twoFactorDiagnosticLog !== '') {
-    @file_put_contents(
-        $twoFactorDiagnosticLog,
-        '[GemData 2FA diagnostic][' . gmdate('c') . '] ' . json_encode($twoFactorDiagnostic, JSON_UNESCAPED_SLASHES) . PHP_EOL,
-        FILE_APPEND | LOCK_EX
-    );
-}
 if (is_post()) {
     verify_csrf();
     $submittedCode = (string) ($_POST['code'] ?? '');
-    $normalizedSubmittedCode = preg_replace('/\D+/', '', $submittedCode) ?? '';
-    $currentTimeSlice = (int) floor(time() / 30);
-    $rfcCounterHigh = (int) floor($currentTimeSlice / 4294967296);
-    $rfcCounterLow = $currentTimeSlice % 4294967296;
-    $rfcHash = hash_hmac(
-        'sha1',
-        pack('N2', $rfcCounterHigh, $rfcCounterLow),
-        base32_decode_secret($secret),
-        true
-    );
-    $rfcOffset = ord(substr($rfcHash, -1)) & 0x0F;
-    $rfcValue = (((ord($rfcHash[$rfcOffset]) & 0x7F) << 24)
-        | ((ord($rfcHash[$rfcOffset + 1]) & 0xFF) << 16)
-        | ((ord($rfcHash[$rfcOffset + 2]) & 0xFF) << 8)
-        | (ord($rfcHash[$rfcOffset + 3]) & 0xFF)) % 1000000;
-    $rfcCode = str_pad((string) $rfcValue, 6, '0', STR_PAD_LEFT);
-    $matchedOffset = null;
-    if (strlen($normalizedSubmittedCode) === 6) {
-        for ($offset = -1; $offset <= 1; $offset++) {
-            if (hash_equals(totp_code($secret, $currentTimeSlice + $offset), $normalizedSubmittedCode)) {
-                $matchedOffset = $offset;
-                break;
-            }
-        }
-    }
-    app_logger()->info('Temporary admin 2FA verification result', [
-        'admin_id' => (int) $pendingAdmin['id'],
-        'code_length' => strlen($normalizedSubmittedCode),
-        'matched_offset' => $matchedOffset,
-        'time_slice' => $currentTimeSlice,
-        'rfc_implementation_match' => hash_equals(totp_code($secret, $currentTimeSlice), $rfcCode),
-    ]);
-    if ($twoFactorDiagnosticLog !== '') {
-        @file_put_contents(
-            $twoFactorDiagnosticLog,
-            '[GemData 2FA verification result][' . gmdate('c') . '] ' . json_encode([
-                'admin_id' => (int) $pendingAdmin['id'],
-                'code_length' => strlen($normalizedSubmittedCode),
-                'matched_offset' => $matchedOffset,
-                'time_slice' => $currentTimeSlice,
-                'rfc_implementation_match' => hash_equals(totp_code($secret, $currentTimeSlice), $rfcCode),
-            ], JSON_UNESCAPED_SLASHES) . PHP_EOL,
-            FILE_APPEND | LOCK_EX
-        );
-    }
-    $verified = $matchedOffset !== null;
+    $verified = verify_totp_code($secret, $submittedCode);
     $usedRecoveryCode = !$verified && !$isEnrollment && auth()->verifyAdminRecoveryCode((int) $pendingAdmin['id'], $submittedCode);
     if ($verified) {
         auth()->completeAdminTwoFactor((int) $pendingAdmin['id']);
@@ -111,10 +48,6 @@ if (is_post()) {
     $error = 'Invalid authentication or recovery code. ' . (5 - $attempts) . ' attempt(s) remaining.';
 }
 $provisioningUri = totp_provisioning_uri((string) $pendingAdmin['email'], $secret);
-$controlledDiagnosticCode = null;
-if (isset($_GET['diagnostic']) && $_GET['diagnostic'] === '1') {
-    $controlledDiagnosticCode = totp_code($secret);
-}
 render_header('Admin Two-Factor Verification');
 ?>
 <?php if ($isEnrollment): ?><script nonce="<?= e(csp_nonce()); ?>" src="<?= e(base_url('assets/js/vendor/qrcode-generator.js')); ?>"></script><?php endif; ?>
@@ -129,7 +62,6 @@ render_header('Admin Two-Factor Verification');
         <p class="mt-3 text-slate-300">Enter the current 6-digit code from your authenticator app. You may also use one unused recovery code.</p>
     <?php endif; ?>
     <?php if (!empty($_SESSION['admin_2fa_reenrollment_required'])): ?><div class="notice notice-warning mt-6">A recovery code was used. You must enroll a new authenticator to continue.</div><?php endif; ?>
-    <?php if ($controlledDiagnosticCode !== null): ?><div class="notice notice-warning mt-6">Temporary diagnostic — server code: <strong><?= e($controlledDiagnosticCode); ?></strong>. Compare it with the current Google Authenticator code now. Do not share this code.</div><?php endif; ?>
     <?php if ($error): ?><div class="notice notice-error mt-6"><?= e($error); ?></div><?php endif; ?>
     <form method="post" class="mt-6 grid gap-4" autocomplete="off">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()); ?>">
