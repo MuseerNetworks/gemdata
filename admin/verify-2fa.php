@@ -46,7 +46,36 @@ if ($twoFactorDiagnosticLog !== '') {
 if (is_post()) {
     verify_csrf();
     $submittedCode = (string) ($_POST['code'] ?? '');
-    $verified = verify_totp_code($secret, $submittedCode);
+    $normalizedSubmittedCode = preg_replace('/\D+/', '', $submittedCode) ?? '';
+    $currentTimeSlice = (int) floor(time() / 30);
+    $matchedOffset = null;
+    if (strlen($normalizedSubmittedCode) === 6) {
+        for ($offset = -1; $offset <= 1; $offset++) {
+            if (hash_equals(totp_code($secret, $currentTimeSlice + $offset), $normalizedSubmittedCode)) {
+                $matchedOffset = $offset;
+                break;
+            }
+        }
+    }
+    app_logger()->info('Temporary admin 2FA verification result', [
+        'admin_id' => (int) $pendingAdmin['id'],
+        'code_length' => strlen($normalizedSubmittedCode),
+        'matched_offset' => $matchedOffset,
+        'time_slice' => $currentTimeSlice,
+    ]);
+    if ($twoFactorDiagnosticLog !== '') {
+        @file_put_contents(
+            $twoFactorDiagnosticLog,
+            '[GemData 2FA verification result][' . gmdate('c') . '] ' . json_encode([
+                'admin_id' => (int) $pendingAdmin['id'],
+                'code_length' => strlen($normalizedSubmittedCode),
+                'matched_offset' => $matchedOffset,
+                'time_slice' => $currentTimeSlice,
+            ], JSON_UNESCAPED_SLASHES) . PHP_EOL,
+            FILE_APPEND | LOCK_EX
+        );
+    }
+    $verified = $matchedOffset !== null;
     $usedRecoveryCode = !$verified && !$isEnrollment && auth()->verifyAdminRecoveryCode((int) $pendingAdmin['id'], $submittedCode);
     if ($verified) {
         auth()->completeAdminTwoFactor((int) $pendingAdmin['id']);
