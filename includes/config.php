@@ -127,7 +127,7 @@ $config = [
         'allowed_sources' => ['xixapay', 'paystack', 'katpay'],
     ],
     'security' => [
-        'admin_2fa_enabled' => true,
+        'admin_2fa_enabled' => false,
         'email_verification_required_for_money_movement' => true,
     ],
     'feature_flags' => [
