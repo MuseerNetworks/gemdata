@@ -208,7 +208,7 @@ return [
         // Content Security Policy — tighten as needed
         'csp_report_only' => false,
 
-        'admin_2fa_enabled' => true,
+        'admin_2fa_enabled' => false,
         'email_verification_required_for_money_movement' => true,
 
         // Allowed file upload types (if any upload features added)
