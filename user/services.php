@@ -41,14 +41,15 @@ render_header('Buy Services', 'user');
                 'href' => 'user/services.php',
             ];
             $copy = (string) ($serviceMeta[$slug]['summary'] ?? $card['copy']);
+            $purchasable = (int) ($service['is_purchasable'] ?? 1) === 1;
             ?>
-            <a class="user-premium-card user-premium-link bg-white rounded-2xl p-4 shadow-card border border-gem-border flex items-center gap-3" href="<?= e(base_url($card['href'])); ?>" data-search-item data-search="<?= e(($service['name'] ?? '') . ' ' . ($service['description'] ?? '') . ' ' . $copy); ?>">
+            <a class="user-premium-card user-premium-link bg-white rounded-2xl p-4 shadow-card border border-gem-border flex items-center gap-3<?= $purchasable ? '' : ' opacity-75'; ?>" href="<?= e($purchasable ? base_url($card['href']) : '#'); ?>"<?= $purchasable ? '' : ' aria-disabled="true" tabindex="-1"'; ?> data-search-item data-search="<?= e(($service['name'] ?? '') . ' ' . ($service['description'] ?? '') . ' ' . $copy); ?>">
                 <span class="user-icon-box <?= e($card['tone']); ?> !w-11 !h-11 !rounded-2xl flex-shrink-0"><?= icon_svg($card['icon']); ?></span>
                 <span class="flex-1 min-w-0">
                     <span class="block text-[14px] font-extrabold text-gem-text"><?= e($card['label']); ?></span>
-                    <span class="block text-[12px] text-gem-muted mt-0.5"><?= e($copy); ?></span>
+                    <span class="block text-[12px] text-gem-muted mt-0.5"><?= e($purchasable ? $copy : 'Currently unavailable'); ?></span>
                 </span>
-                <span class="w-4 h-4 text-gem-muted flex-shrink-0"><?= icon_svg('chevron'); ?></span>
+                <span class="w-4 h-4 text-gem-muted flex-shrink-0"><?= $purchasable ? icon_svg('chevron') : ''; ?></span>
             </a>
         <?php endforeach; ?>
 

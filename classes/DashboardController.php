@@ -52,7 +52,7 @@ class DashboardController
     {
         return $this->db->query(
             "SELECT * FROM services
-             WHERE is_enabled = 1
+             WHERE is_enabled = 1 AND is_visible = 1
              ORDER BY FIELD(slug, 'airtime', 'data', 'cable_tv', 'electricity', 'data_card', 'exam_pin', 'recharge_card', 'bulk_sms'), name"
         );
     }
@@ -215,12 +215,12 @@ class DashboardController
             'title' => match ($role) {
                 'api' => 'API User Active',
                 'reseller' => 'Request API Access',
-                default => 'Upgrade to Reseller',
+                default => 'Upgrade Coming Soon',
             },
             'text' => match ($role) {
                 'api' => 'Your developer tools and integration center are ready.',
                 'reseller' => 'Connect your website/app and automate transactions.',
-                default => 'Unlock better pricing, higher limits, bulk tools & business benefits.',
+                default => '',
             },
         ];
     }

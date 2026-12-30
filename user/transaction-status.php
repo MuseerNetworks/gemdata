@@ -63,6 +63,7 @@ $safeTransaction = static function (array $row): array {
         'created_at_display' => transaction_display_datetime($row, 'M j, Y g:i A'),
         'created_at_full' => transaction_display_datetime($row, 'M j, Y g:i A'),
         'receipt_url' => $status === 'successful' ? base_url('user/receipt.php?reference=' . rawurlencode((string) ($row['reference'] ?? ''))) : null,
+        'receipt_download_url' => $status === 'successful' ? base_url('user/receipt-download.php?reference=' . rawurlencode((string) ($row['reference'] ?? ''))) : null,
     ];
 };
 

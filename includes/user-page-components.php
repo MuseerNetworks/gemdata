@@ -49,10 +49,19 @@ function render_service_shortcut_page(string $title, string $slug, string $copy)
         }
     }
 
+    if (!$service || (int) ($service['is_purchasable'] ?? 1) !== 1) {
+        render_header($title, 'user');
+        ?>
+        <div class="purchase-page-shell"><a class="purchase-back-link" href="<?= e(base_url('user/services.php')); ?>"><?= icon_svg('chevron'); ?> Back to Services</a><section class="purchase-card"><div class="text-center py-10"><h1 class="text-xl font-extrabold text-gem-text">Service unavailable</h1></div></section></div>
+        <?php
+        render_footer();
+        return;
+    }
+
     render_header($title, 'user');
     ?>
-    <div class="purchase-page-shell" data-purchase-page>
-        <a class="purchase-back-link" href="<?= e(base_url('user/services.php')); ?>"><?= icon_svg('chevron'); ?> Back to Services</a>
+    <div class="purchase-page-shell" data-purchase-page data-home-url="<?= e(base_url('user/dashboard.php')); ?>">
+        <a class="purchase-back-link" href="<?= e(base_url('user/dashboard.php')); ?>"><?= icon_svg('chevron'); ?> Back to Home</a>
         <section class="purchase-card stagger-1">
             <div class="purchase-heading">
                 <div>

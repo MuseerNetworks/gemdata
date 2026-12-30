@@ -236,6 +236,7 @@ $upgradeButton = match ($role) {
     'reseller' => ['label' => 'Request API Access', 'href' => base_url('user/upgrade-request.php')],
     default => ['label' => 'Upgrade Now', 'href' => base_url('user/upgrade-request.php')],
 };
+$upgradeComingSoon = $role === 'smart';
 
 render_header('Dashboard', 'user');
 ?>
@@ -282,36 +283,10 @@ render_header('Dashboard', 'user');
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-                    <a href="<?= e(base_url('user/fund-wallet.php')); ?>" class="flex flex-col items-center gap-1.5 bg-white/15 hover:bg-white/25 rounded-xl py-2.5 px-1 transition-colors group">
-                        <span class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform"><?= dashboard_template_icon('plus', 'w-4 h-4'); ?></span>
-                        <span class="text-[11px] font-medium">Fund Wallet</span>
-                    </a>
-                    <span class="flex flex-col items-center gap-1.5 bg-white/10 rounded-xl py-2.5 px-1 opacity-70">
-                        <span class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center"><?= dashboard_template_icon('transfer', 'w-4 h-4'); ?></span>
-                        <span class="text-[11px] font-medium">Transfer</span>
-                    </span>
-                    <span class="flex flex-col items-center gap-1.5 bg-white/10 rounded-xl py-2.5 px-1 opacity-70">
-                        <span class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center"><?= dashboard_template_icon('withdraw', 'w-4 h-4'); ?></span>
-                        <span class="text-[11px] font-medium">Withdraw</span>
-                    </span>
-                    <a href="<?= e(base_url('user/transactions.php')); ?>" class="flex flex-col items-center gap-1.5 bg-white/15 hover:bg-white/25 rounded-xl py-2.5 px-1 transition-colors group">
-                        <span class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition-transform"><?= dashboard_template_icon('history', 'w-4 h-4'); ?></span>
-                        <span class="text-[11px] font-medium">History</span>
-                    </a>
-                </div>
-
                 <div class="mt-4 pt-3 border-t border-white/15">
-                    <div class="flex items-center justify-between gap-3 mb-2.5">
-                        <div>
-                            <div class="text-[13px] font-bold text-white"><?= $multiProviderFunding ? 'Your Funding Accounts' : 'Your Funding Account'; ?></div>
-                            <div class="text-[11px] text-blue-200">Bank transfer funding</div>
-                        </div>
-                        <?php if ($assignedFundingAccounts !== []): ?>
-                            <span class="bg-green-400/20 text-green-200 text-[11px] font-bold px-2.5 py-1 rounded-full">Active</span>
-                        <?php else: ?>
-                            <span class="bg-amber-400/20 text-amber-100 text-[11px] font-bold px-2.5 py-1 rounded-full"><?= ($fundingAccount['status'] ?? '') === 'failed' ? 'Failed' : 'Pending'; ?></span>
-                        <?php endif; ?>
+                    <div class="flex items-center justify-between gap-3 mb-2">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-blue-200">Funding account</div>
+                        <?php if ($assignedFundingAccounts !== []): ?><span class="bg-green-400/20 text-green-200 text-[10px] font-bold px-2 py-0.5 rounded-full">Active</span><?php endif; ?>
                     </div>
                     <?php if ($assignedFundingAccounts !== []): ?>
                         <div class="space-y-2">
@@ -322,14 +297,15 @@ render_header('Dashboard', 'user');
                                 $rowAccountName = (string) ($fundingRow['account_name'] ?? '');
                                 $rowFullAccountCopy = trim($rowBankName . "\n" . $rowAccountNumber . "\n" . $rowAccountName);
                                 ?>
-                                <div class="dashboard-funding-account-grid grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                    <div class="dashboard-funding-account-detail bg-white/10 rounded-xl p-2.5"><div class="text-[10px] text-blue-200 uppercase font-bold">Bank Name</div><div class="text-[12px] font-bold mt-1"><?= e($rowBankName); ?></div></div>
-                                    <div class="dashboard-funding-account-detail bg-white/10 rounded-xl p-2.5"><div class="text-[10px] text-blue-200 uppercase font-bold">Account Name</div><div class="text-[12px] font-bold mt-1"><?= e($rowAccountName); ?></div></div>
-                                    <div class="dashboard-funding-account-detail bg-white/10 rounded-xl p-2.5"><div class="text-[10px] text-blue-200 uppercase font-bold">Account Number</div><div class="text-[12px] font-mono font-bold mt-1"><?= e($rowAccountNumber); ?></div></div>
-                                </div>
-                                <div class="dashboard-funding-copy-actions flex flex-wrap gap-2">
-                                    <button class="gd-copy-button inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold" type="button" data-copy-value="<?= e($rowAccountNumber); ?>"><?= dashboard_template_icon('copy', 'w-4 h-4'); ?>Copy Account Number</button>
-                                    <button class="gd-copy-button inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold" type="button" data-copy-value="<?= e($rowFullAccountCopy); ?>"><?= dashboard_template_icon('copy', 'w-4 h-4'); ?>Copy Full Details</button>
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="text-[15px] font-extrabold text-white"><?= e($rowBankName); ?></div>
+                                        <div class="mt-0.5 flex items-center gap-2">
+                                            <span class="text-[19px] font-mono font-extrabold tracking-tight text-white"><?= e($rowAccountNumber); ?></span>
+                                            <button class="gd-copy-button inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/15 hover:bg-white/25" type="button" aria-label="Copy account number" data-copy-value="<?= e($rowAccountNumber); ?>"><?= dashboard_template_icon('copy', 'h-3.5 w-3.5'); ?></button>
+                                        </div>
+                                        <div class="mt-0.5 text-[11px] text-blue-100"><?= e($rowAccountName); ?></div>
+                                    </div>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -366,9 +342,13 @@ render_header('Dashboard', 'user');
         <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0 text-gem-yellow"><?= icon_svg('shield'); ?></div>
         <div class="flex-1">
             <div class="text-[14px] font-bold text-gem-text"><?= e($upgrade['title']); ?></div>
-            <div class="text-[13px] text-gem-muted mt-0.5"><?= e($upgrade['text']); ?></div>
+            <?php if ($upgrade['text'] !== ''): ?><div class="text-[13px] text-gem-muted mt-0.5"><?= e($upgrade['text']); ?></div><?php endif; ?>
         </div>
-        <a href="<?= e($upgradeButton['href']); ?>" class="flex items-center gap-2 border border-gem-yellow text-gem-orange text-[13px] font-bold px-4 py-2 rounded-xl hover:bg-amber-50 transition-colors flex-shrink-0"><?= e($upgradeButton['label']); ?> <?= icon_svg('chevron'); ?></a>
+        <?php if ($upgradeComingSoon): ?>
+            <span class="flex items-center gap-2 border border-gem-border text-gem-muted text-[13px] font-bold px-4 py-2 rounded-xl flex-shrink-0" aria-disabled="true">Upgrade Coming Soon</span>
+        <?php else: ?>
+            <a href="<?= e($upgradeButton['href']); ?>" class="flex items-center gap-2 border border-gem-yellow text-gem-orange text-[13px] font-bold px-4 py-2 rounded-xl hover:bg-amber-50 transition-colors flex-shrink-0"><?= e($upgradeButton['label']); ?> <?= icon_svg('chevron'); ?></a>
+        <?php endif; ?>
     </div>
 
     <div id="services" class="stagger-4">
@@ -561,7 +541,7 @@ render_header('Dashboard', 'user');
         </div>
     </div>
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 stagger-6">
+    <div class="hidden md:grid grid-cols-2 md:grid-cols-4 gap-3 stagger-6">
         <div class="user-premium-card bg-white rounded-2xl p-4 border border-gem-border shadow-card flex items-center gap-3"><div class="user-icon-box user-icon-amber !w-9 !h-9 !rounded-xl"><?= icon_svg('chart'); ?></div><div><div class="text-[13px] font-bold text-gem-text">99.9% Uptime</div><div class="text-[11px] text-gem-muted">Reliable Services</div></div></div>
         <div class="user-premium-card bg-white rounded-2xl p-4 border border-gem-border shadow-card flex items-center gap-3"><div class="user-icon-box user-icon-blue !w-9 !h-9 !rounded-xl"><?= icon_svg('shield'); ?></div><div><div class="text-[13px] font-bold text-gem-text">Secure Wallet</div><div class="text-[11px] text-gem-muted">Protected access</div></div></div>
         <div class="user-premium-card bg-white rounded-2xl p-4 border border-gem-border shadow-card flex items-center gap-3"><div class="user-icon-box user-icon-green !w-9 !h-9 !rounded-xl"><?= icon_svg('services'); ?></div><div><div class="text-[13px] font-bold text-gem-text">Instant Delivery</div><div class="text-[11px] text-gem-muted">Quick & Reliable</div></div></div>

@@ -51,6 +51,12 @@ if (is_post()) {
             if ($action === 'toggle') {
                 db()->execute('UPDATE services SET is_enabled = :enabled WHERE id = :id', ['enabled' => (int) ($_POST['enabled'] ?? 0), 'id' => $serviceId]);
             }
+            if ($action === 'toggle_visibility') {
+                db()->execute('UPDATE services SET is_visible = :visible WHERE id = :id', ['visible' => (int) ($_POST['visible'] ?? 0), 'id' => $serviceId]);
+            }
+            if ($action === 'toggle_purchasable') {
+                db()->execute('UPDATE services SET is_purchasable = :purchasable WHERE id = :id', ['purchasable' => (int) ($_POST['purchasable'] ?? 0), 'id' => $serviceId]);
+            }
             if ($action === 'commission') {
                 // Only 'reseller' and 'api' are valid configurable types.
                 // Any other value (including User / Agent) is rejected silently.
@@ -124,7 +130,7 @@ render_header('Services', 'admin');
             <table>
                 <thead>
                     <tr class="text-slate-400">
-                        <th>Service</th><th>Status</th><th>Commission (Reseller / API User)</th><th>Tier Pricing</th><th>Actions</th>
+                        <th>Service</th><th>Status</th><th>Visibility</th><th>Purchasing</th><th>Commission (Reseller / API User)</th><th>Tier Pricing</th><th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -133,6 +139,18 @@ render_header('Services', 'admin');
                         <tr data-search-item data-search="<?= e($service['name']); ?>">
                             <td><?= e($service['name']); ?></td>
                             <td><?= (int) $service['is_enabled'] === 1 ? 'Enabled' : 'Disabled'; ?></td>
+                            <td>
+                                <form method="post">
+                                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()); ?>"><input type="hidden" name="action" value="toggle_visibility"><input type="hidden" name="service_id" value="<?= (int) $service['id']; ?>"><input type="hidden" name="visible" value="<?= (int) $service['is_visible'] === 1 ? 0 : 1; ?>">
+                                    <button class="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold" type="submit"><?= (int) $service['is_visible'] === 1 ? 'Visible' : 'Hidden'; ?></button>
+                                </form>
+                            </td>
+                            <td>
+                                <form method="post">
+                                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()); ?>"><input type="hidden" name="action" value="toggle_purchasable"><input type="hidden" name="service_id" value="<?= (int) $service['id']; ?>"><input type="hidden" name="purchasable" value="<?= (int) $service['is_purchasable'] === 1 ? 0 : 1; ?>">
+                                    <button class="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold" type="submit"><?= (int) $service['is_purchasable'] === 1 ? 'Open' : 'Maintenance'; ?></button>
+                                </form>
+                            </td>
                             <td>
                                 <span class="text-xs text-slate-400">Reseller:</span>
                                 <span class="font-semibold text-white"><?= e(number_format((float) ($service['reseller_rate'] ?? 0), 2)); ?>%</span>

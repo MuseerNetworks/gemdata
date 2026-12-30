@@ -19,6 +19,10 @@ if ($serviceSlug === 'cable_tv' && empty($payload['provider']) && !empty($payloa
 
 try {
     $db = db();
+    $service = $db->first('SELECT name, is_enabled, is_visible, is_purchasable, maintenance_message FROM services WHERE slug = :slug LIMIT 1', ['slug' => $serviceSlug]);
+    if (!$service || (int) $service['is_enabled'] !== 1 || (int) $service['is_visible'] !== 1 || (int) $service['is_purchasable'] !== 1) {
+        app(\GemData\Classes\Response::class)->json('error', (string) (($service['maintenance_message'] ?? '') ?: 'This service is currently unavailable.'), [], [], [], 503);
+    }
     $settingsUrl = base_url('user/settings.php#security');
     if (!$db->columnExists('users', 'transaction_pin_hash')) {
         app(\GemData\Classes\Response::class)->json('error', 'Wallet PIN protection is not configured.', [], ['security_pin' => ['Wallet PIN protection is required.']], [], 503);
@@ -60,6 +64,10 @@ try {
     }
 
     $result = app(\GemData\Classes\TransactionService::class)->purchase($serviceSlug, (int) $user['id'], $payload, 'web', false);
+    if (!empty($result['reference'])) {
+        $result['receipt_url'] = base_url('user/receipt.php?reference=' . rawurlencode((string) $result['reference']));
+        $result['receipt_download_url'] = base_url('user/receipt-download.php?reference=' . rawurlencode((string) $result['reference']));
+    }
     if ($serviceSlug === 'cable_tv' && array_key_exists('cable_validation_status', $payload) && (($payload['cable_validation_status'] ?? '') !== 'verified')) {
         app(\GemData\Classes\ActivityLogger::class)->log('user', (int) $user['id'], 'cable_purchase_without_live_validation', 'Cable TV purchase submitted after unavailable verification fallback.', [
             'provider' => (string) ($payload['provider'] ?? ''),

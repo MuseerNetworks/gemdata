@@ -8,6 +8,21 @@ $user = require_user();
 $roles = app(\GemData\Classes\UserRoleManager::class);
 $upgradeSvc = app(\GemData\Classes\UpgradeRequestService::class);
 $role = $roles->roleFor($user);
+
+if ($role === 'smart') {
+    render_header('Upgrade Coming Soon', 'user');
+    ?>
+    <div class="space-y-6">
+        <section class="activate-banner rounded-2xl flex items-center gap-4 px-5 py-5">
+            <div class="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0 text-gem-yellow"><?= icon_svg('shield'); ?></div>
+            <div class="text-[14px] font-bold text-gem-text">Upgrade Coming Soon</div>
+        </section>
+    </div>
+    <?php
+    render_footer();
+    exit;
+}
+
 $targetRole = $roles->nextRole($role);
 $latest = $upgradeSvc->latestForUser((int) $user['id']);
 $error = '';

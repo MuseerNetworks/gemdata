@@ -1485,7 +1485,7 @@ const setupPurchaseModal = () => {
         const status = String(tx?.status || 'pending').toLowerCase();
         const isDone = ['successful', 'failed', 'refunded', 'reversed'].includes(status);
         const receipt = tx?.receipt_url && status === 'successful'
-            ? `<a class="primary-action inline-flex justify-center" href="${safeAttr(tx.receipt_url)}">View Receipt</a>`
+            ? `<a class="primary-action inline-flex justify-center" href="${safeAttr(tx.receipt_url)}">View Receipt</a>${tx.receipt_download_url ? `<a class="secondary-action inline-flex justify-center" href="${safeAttr(tx.receipt_download_url)}" download>Download</a>` : ''}`
             : '';
         const close = isDone ? '<button class="secondary-action" type="button" data-purchase-close>Close</button>' : '';
         summaryTarget.hidden = false;
@@ -1648,7 +1648,7 @@ const setupPurchaseModal = () => {
             triggerHaptics('SUCCESS');
             const tx = payload.data?.transaction || {};
             const reference = tx.reference || payload.data?.reference || '';
-            renderProcessingState({ reference, status: tx.status || 'pending', receipt_url: tx.receipt_url || null }, 'Transaction accepted. We are processing it with the provider now.');
+            renderProcessingState({ reference, status: tx.status || 'pending', receipt_url: tx.receipt_url || null, receipt_download_url: tx.receipt_download_url || null }, 'Transaction accepted. We are processing it with the provider now.');
             if (reference) {
                 statusPollStartedAt = Date.now();
                 statusPollTimer = window.setTimeout(() => pollTransactionStatus(reference), 5000);
@@ -1740,22 +1740,31 @@ const setupReceiptActions = (scope = document) => {
         });
     });
 
-    // Native Share on Capacitor — converts download button to native share sheet
-    if (!window.Capacitor || !window.Capacitor.Plugins?.Share) {
-        return;
-    }
-    const { Share } = window.Capacitor.Plugins;
-    scope.querySelectorAll('.receipt-download-button').forEach((btn) => {
-        if (btn.dataset.receiptShareBound === 'true') {
-            return;
-        }
+    scope.querySelectorAll('.receipt-share-button').forEach((btn) => {
+        if (btn.dataset.receiptShareBound === 'true') return;
         btn.dataset.receiptShareBound = 'true';
-
-        // Update label and aria to indicate sharing capability
-        btn.textContent = 'Share Receipt';
-        btn.removeAttribute('download');
-        btn.removeAttribute('href');
-        btn.tagName === 'A' && btn.setAttribute('role', 'button');
+        if (window.Capacitor?.Plugins?.Share) return;
+        btn.addEventListener('click', async () => {
+            const svg = scope.querySelector('.receipt-svg-shell svg');
+            const svgText = svg ? new XMLSerializer().serializeToString(svg) : '';
+            const file = svgText ? new File([svgText], 'gemdata-receipt.svg', { type: 'image/svg+xml' }) : null;
+            const shareData = file && navigator.canShare?.({ files: [file] })
+                ? { title: 'GemData Receipt', text: 'GemData Transaction Receipt', files: [file] }
+                : { title: 'GemData Receipt', text: 'GemData Transaction Receipt', url: window.location.href };
+            try {
+                if (navigator.share) await navigator.share(shareData);
+                else if (navigator.clipboard) { await navigator.clipboard.writeText(window.location.href); btn.textContent = 'Link Copied'; }
+            } catch (error) {
+                if (error?.name !== 'AbortError') console.warn('Receipt share failed', error);
+            }
+        });
+    });
+    // Native Share on Capacitor for the explicit Share Receipt button.
+    if (!window.Capacitor || !window.Capacitor.Plugins?.Share) return;
+    const { Share } = window.Capacitor.Plugins;
+    scope.querySelectorAll('.receipt-share-button').forEach((btn) => {
+        if (btn.dataset.nativeReceiptShareBound === 'true') return;
+        btn.dataset.nativeReceiptShareBound = 'true';
 
         btn.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -2452,6 +2461,21 @@ const setupBiometricLogin = () => {
     }
 };
 
+const setupPurchasePageBackNavigation = () => {
+    const purchasePage = document.querySelector('[data-purchase-page]');
+    if (!purchasePage || !window.history?.pushState) {
+        return;
+    }
+
+    // Keep the browser/device Back action inside the purchase flow and return
+    // users to the dashboard, matching the visible Back to Home control.
+    const marker = 'gemdata-purchase-page';
+    window.history.pushState({ gemdata: marker }, '', window.location.href);
+    window.addEventListener('popstate', () => {
+        window.location.assign(purchasePage.dataset.homeUrl || '/user/dashboard.php');
+    }, { once: true });
+};
+
 const initializeGemDataApp = () => {
     document.body.dataset.standalone = (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) ? 'true' : 'false';
     setupTheme();
@@ -2476,6 +2500,7 @@ const initializeGemDataApp = () => {
     setupAdminActionIcons();
     setupMobileTableCards();
     setupReceiptActions();
+    setupPurchasePageBackNavigation();
     setupBottomSheetSelectors();
     setupPurchaseModal();
     setupServiceWorker();
