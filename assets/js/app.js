@@ -1728,6 +1728,56 @@ const setupAdminActionIcons = (scope = document) => {
     });
 };
 
+const receiptSvgToPngBlob = (svg, scale = 3) => new Promise((resolve, reject) => {
+    if (!svg) {
+        reject(new Error('Missing receipt SVG'));
+        return;
+    }
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const width = 420;
+    const height = 640;
+    clone.setAttribute('width', String(width * scale));
+    clone.setAttribute('height', String(height * scale));
+    const svgText = new XMLSerializer().serializeToString(clone);
+    // Use data: URI instead of blob: because CSP img-src allows 'self' data: https: (not blob:).
+    const base64Svg = window.btoa(unescape(encodeURIComponent(svgText)));
+    const url = `data:image/svg+xml;base64,${base64Svg}`;
+    const img = new Image();
+    img.onload = () => {
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = width * scale;
+            canvas.height = height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#F3F4F6';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob((blob) => {
+                if (blob) resolve(blob);
+                else reject(new Error('Failed to render PNG blob'));
+            }, 'image/png');
+        } catch (err) {
+            reject(err);
+        }
+    };
+    img.onerror = (err) => {
+        reject(err);
+    };
+    img.src = url;
+});
+
+const triggerBlobDownload = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
 const setupReceiptActions = (scope = document) => {
     // Print button
     scope.querySelectorAll('[data-receipt-print]').forEach((button) => {
@@ -1740,22 +1790,63 @@ const setupReceiptActions = (scope = document) => {
         });
     });
 
+    const shell = scope.querySelector('.receipt-svg-shell');
+    const rawRef = shell?.dataset.receiptReference || 'receipt';
+    const safeRef = rawRef.replace(/[^A-Z0-9_-]/gi, '') || 'receipt';
+    const pngFilename = `gemdata-receipt-${safeRef}.png`;
+
+    scope.querySelectorAll('.receipt-image-button').forEach((btn) => {
+        if (btn.dataset.receiptImageBound === 'true') return;
+        btn.dataset.receiptImageBound = 'true';
+        btn.addEventListener('click', async () => {
+            const svg = scope.querySelector('.receipt-svg-shell svg');
+            if (!svg) return;
+            const originalLabel = btn.innerHTML;
+            btn.disabled = true;
+            try {
+                const pngBlob = await receiptSvgToPngBlob(svg, 3);
+                triggerBlobDownload(pngBlob, pngFilename);
+            } catch (error) {
+                console.warn('Receipt PNG export failed', error);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalLabel;
+            }
+        });
+    });
+
     scope.querySelectorAll('.receipt-share-button').forEach((btn) => {
         if (btn.dataset.receiptShareBound === 'true') return;
         btn.dataset.receiptShareBound = 'true';
         if (window.Capacitor?.Plugins?.Share) return;
         btn.addEventListener('click', async () => {
             const svg = scope.querySelector('.receipt-svg-shell svg');
-            const svgText = svg ? new XMLSerializer().serializeToString(svg) : '';
-            const file = svgText ? new File([svgText], 'gemdata-receipt.svg', { type: 'image/svg+xml' }) : null;
-            const shareData = file && navigator.canShare?.({ files: [file] })
-                ? { title: 'GemData Receipt', text: 'GemData Transaction Receipt', files: [file] }
-                : { title: 'GemData Receipt', text: 'GemData Transaction Receipt', url: window.location.href };
+            btn.disabled = true;
             try {
-                if (navigator.share) await navigator.share(shareData);
-                else if (navigator.clipboard) { await navigator.clipboard.writeText(window.location.href); btn.textContent = 'Link Copied'; }
+                const pngBlob = svg ? await receiptSvgToPngBlob(svg, 3) : null;
+                const file = pngBlob ? new File([pngBlob], pngFilename, { type: 'image/png' }) : null;
+                if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
+                    await navigator.share({
+                        title: 'GemData Receipt',
+                        text: `GemData Transaction Receipt (${rawRef})`,
+                        files: [file],
+                    });
+                } else if (navigator.share) {
+                    await navigator.share({
+                        title: 'GemData Receipt',
+                        text: `GemData Transaction Receipt (${rawRef})`,
+                        url: window.location.href,
+                    });
+                } else if (pngBlob) {
+                    triggerBlobDownload(pngBlob, pngFilename);
+                } else if (navigator.clipboard) {
+                    await navigator.clipboard.writeText(window.location.href);
+                    btn.textContent = 'Link Copied';
+                }
             } catch (error) {
                 if (error?.name !== 'AbortError') console.warn('Receipt share failed', error);
+            } finally {
+                btn.disabled = false;
             }
         });
     });
@@ -1769,22 +1860,12 @@ const setupReceiptActions = (scope = document) => {
         btn.addEventListener('click', async (e) => {
             e.preventDefault();
 
-            // Extract transaction detail rows from the receipt page DOM
-            const details = {};
-            scope.querySelectorAll('.receipt-details .receipt-detail').forEach((row) => {
-                const label = row.querySelector('dt')?.textContent?.trim()?.toLowerCase() || '';
-                const value = row.querySelector('dd')?.textContent?.trim() || '';
-                if (label && value) {
-                    details[label] = value;
-                }
-            });
-
-            const ref = details['reference'] || '';
-            const service = details['service'] || '';
-            const recipient = details['recipient'] || '';
-            const amount = details['amount'] || '';
-            const status = details['status'] || '';
-            const date = details['date / time'] || details['date'] || '';
+            const ref = shell?.dataset.receiptReference || '';
+            const service = shell?.dataset.receiptService || '';
+            const recipient = shell?.dataset.receiptRecipient || '';
+            const amount = shell?.dataset.receiptAmount || '';
+            const status = shell?.dataset.receiptStatus || '';
+            const date = shell?.dataset.receiptDate || '';
 
             const text = [
                 '📋 GemData Transaction Receipt',
@@ -1802,6 +1883,7 @@ const setupReceiptActions = (scope = document) => {
                 await Share.share({
                     title: 'GemData Receipt',
                     text,
+                    url: window.location.href,
                     dialogTitle: 'Share Transaction Receipt',
                 });
                 triggerHaptics('LIGHT');
