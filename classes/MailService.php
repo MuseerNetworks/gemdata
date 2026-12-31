@@ -67,6 +67,58 @@ class MailService
         }
     }
 
+    public function sendPasswordResetOtp(string $toEmail, string $otp, int $ttlMinutes = 10, array $context = []): bool
+    {
+        $toEmail = strtolower(trim($toEmail));
+        if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            $this->logger->warning('Password reset OTP email skipped for invalid recipient.', $this->safeContext($context + [
+                'to_domain' => $this->emailDomain($toEmail),
+            ]));
+            return false;
+        }
+
+        $safeOtp = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
+        $subject = 'Your GemData Password Reset Code';
+        $plainText = "Use this 6-digit code to reset your GemData password: {$otp}\n\n"
+            . "This code expires in {$ttlMinutes} minutes and can only be used once.\n"
+            . "If you did not request a password reset, please ignore this email.";
+        $html = "<div style=\"font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0f172a;\">"
+            . "<h2 style=\"color:#1B4DFF;margin:0 0 12px;\">GemData Password Reset</h2>"
+            . "<p style=\"margin:0 0 16px;font-size:15px;\">Enter this 6-digit verification code in the GemData app to reset your password:</p>"
+            . "<div style=\"background:#f1f5f9;border-radius:12px;padding:16px;text-align:center;font-size:28px;font-weight:800;letter-spacing:6px;color:#1B4DFF;margin:0 0 16px;\">{$safeOtp}</div>"
+            . "<p style=\"margin:0;font-size:13px;color:#64748b;\">This code expires in {$ttlMinutes} minutes and works once. If you did not request this, ignore this email.</p>"
+            . "</div>";
+
+        try {
+            $driver = strtolower((string) ($this->config['driver'] ?? 'log'));
+            if ($driver === 'smtp') {
+                if ($this->sendWithPhpMailer($toEmail, $subject, $plainText, $html)) {
+                    return true;
+                }
+                $this->sendWithSmtp($toEmail, $subject, $plainText, $html);
+                return true;
+            }
+
+            if ($driver === 'log') {
+                $this->logger->info('Password reset OTP email prepared in log mode.', $this->safeContext($context + [
+                    'driver' => 'log',
+                    'to_domain' => $this->emailDomain($toEmail),
+                    'otp_generated' => true,
+                ]));
+                return true;
+            }
+
+            throw new RuntimeException('Unsupported mail driver configured.');
+        } catch (Throwable $throwable) {
+            $this->logger->error('Password reset OTP email delivery failed.', $this->safeContext($context + [
+                'driver' => (string) ($this->config['driver'] ?? 'log'),
+                'to_domain' => $this->emailDomain($toEmail),
+                'error' => $throwable->getMessage(),
+            ]));
+            return false;
+        }
+    }
+
     private function sendWithPhpMailer(string $toEmail, string $subject, string $plainText, string $html): bool
     {
         if (!class_exists('\\PHPMailer\\PHPMailer\\PHPMailer')) {

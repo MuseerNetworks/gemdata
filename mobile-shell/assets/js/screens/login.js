@@ -7,6 +7,12 @@ const ScreenLogin = {
           Your session has expired due to inactivity. Please sign in again.
         </div>
       `;
+    } else if (params.reset === '1') {
+      expiryAlert = `
+        <div class="alert alert-success" role="status">
+          Password reset successful. Sign in with your new password.
+        </div>
+      `;
     }
 
     const isBioEnabled = localStorage.getItem('gemdata_biometric_enabled') === '1';
@@ -50,6 +56,9 @@ const ScreenLogin = {
           <div class="form-group">
             <label class="form-label" for="login-password">Password</label>
             <input class="form-control" type="password" id="login-password" required placeholder="Enter password" autocomplete="current-password">
+            <div style="text-align: right; margin-top: 6px;">
+              <a href="#/forgot-password" style="color: var(--color-primary); font-size: 0.85rem; font-weight: 700; text-decoration: none;">Forgot password?</a>
+            </div>
           </div>
 
           ${actionButtonsHtml}

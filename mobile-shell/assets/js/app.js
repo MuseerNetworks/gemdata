@@ -23,6 +23,8 @@ const App = {
       // 3. Register screens inside the Router
       Router.add('#/welcome', ScreenWelcome);
       Router.add('#/login', ScreenLogin);
+      Router.add('#/forgot-password', ScreenForgotPassword);
+      Router.add('#/reset-password', ScreenResetPassword);
       Router.add('#/register', ScreenRegister);
       Router.add('#/dashboard', ScreenDashboard);
       Router.add('#/services', ScreenServices);
@@ -45,7 +47,7 @@ const App = {
       const token = localStorage.getItem('gemdata_refresh_token');
       const welcomeSeen = localStorage.getItem('gemdata_welcome_seen');
       const currentHash = window.location.hash;
-      const isUnauthRoute = currentHash === '#/login' || currentHash === '#/register' || currentHash === '#/welcome';
+      const isUnauthRoute = currentHash === '#/login' || currentHash === '#/register' || currentHash === '#/welcome' || currentHash === '#/forgot-password' || currentHash.startsWith('#/reset-password');
 
       if (!welcomeSeen) {
         if (currentHash !== '#/welcome') {
