@@ -90,6 +90,11 @@ if (auth()->loginUser($email, $password)) {
         $walletBalance = (float) ($user['balance'] ?? 0);
     }
 
+    $db->execute(
+        'UPDATE users SET login_pin_attempts = 0, login_pin_locked_until = NULL WHERE id = :id',
+        ['id' => (int) $user['id']]
+    );
+
     http_response_code(200);
     echo json_encode([
         'success' => true,
@@ -97,10 +102,11 @@ if (auth()->loginUser($email, $password)) {
         'data'    => [
             'refresh_token' => $refreshToken,
             'user'          => [
-                'id'        => (int) $user['id'],
-                'email'     => (string) $user['email'],
-                'full_name' => (string) $user['full_name'],
-                'balance'   => $walletBalance
+                'id'            => (int) $user['id'],
+                'email'         => (string) $user['email'],
+                'full_name'     => (string) $user['full_name'],
+                'balance'       => $walletBalance,
+                'has_login_pin' => !empty($user['login_pin_hash']),
             ]
         ]
     ]);

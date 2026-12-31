@@ -108,6 +108,7 @@ const ScreenResetPassword = {
       localStorage.removeItem('gemdata_refresh_token');
       localStorage.removeItem('gemdata_user_cache');
       localStorage.removeItem('gemdata_dashboard_cache');
+      localStorage.removeItem('gemdata_known_user');
       if (window.BiometricsEngine) {
         await BiometricsEngine.disable();
       } else {

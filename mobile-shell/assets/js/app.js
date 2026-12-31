@@ -23,6 +23,7 @@ const App = {
       // 3. Register screens inside the Router
       Router.add('#/welcome', ScreenWelcome);
       Router.add('#/login', ScreenLogin);
+      Router.add('#/setup-passcode', ScreenSetupPasscode);
       Router.add('#/forgot-password', ScreenForgotPassword);
       Router.add('#/reset-password', ScreenResetPassword);
       Router.add('#/register', ScreenRegister);
