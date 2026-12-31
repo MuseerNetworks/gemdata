@@ -74,6 +74,7 @@ use GemData\Classes\FraudService;
 use GemData\Classes\FundingAccountProviderService;
 use GemData\Classes\KatPayPayoutService;
 use GemData\Classes\KatPayVirtualAccountService;
+use GemData\Classes\ZenithPayVirtualAccountService;
 use GemData\Classes\MailService;
 use GemData\Classes\MaintenanceService;
 use GemData\Classes\NotificationService;
@@ -126,6 +127,7 @@ try {
     $payments = new PaymentGatewayService($database, $wallet, $notifications, $activityLogger, $financeLedger);
     $paystackDva = new PaystackDedicatedAccountService($database, $activityLogger, $notifications);
     $katPay = new KatPayVirtualAccountService($database, $activityLogger, $notifications);
+    $zenithPay = new ZenithPayVirtualAccountService($database, $activityLogger, $notifications);
     $katPayPayouts = new KatPayPayoutService($appLogger);
     $commissionWallet = new CommissionWallet($database);
     $commission = new Commission($database, $commissionWallet);
@@ -138,7 +140,7 @@ try {
     $fraud = new FraudService($database);
     $providerRouter = new ProviderRouter($database, $providerPlans, $pricing);
     $providerManager = new ProviderManager($database, $appLogger, $cache, $providerPlans, $providerRouter);
-    $fundingProviders = new FundingAccountProviderService($database, $settings, $katPay, $paystackDva);
+    $fundingProviders = new FundingAccountProviderService($database, $settings, $katPay, $paystackDva, $zenithPay);
     $reportService = new ReportService($database);
     $ownerWithdrawals = new OwnerWithdrawalService($database, $financeLedger);
     $adminOps = new AdminOpsService($database, $activityLogger, $providerManager, $financeLedger);
@@ -166,6 +168,7 @@ try {
     register_service(PaymentGatewayService::class, $payments);
     register_service(PaystackDedicatedAccountService::class, $paystackDva);
     register_service(KatPayVirtualAccountService::class, $katPay);
+    register_service(ZenithPayVirtualAccountService::class, $zenithPay);
     register_service(KatPayPayoutService::class, $katPayPayouts);
     register_service(FundingAccountProviderService::class, $fundingProviders);
     register_service(Commission::class, $commission);
@@ -314,6 +317,7 @@ function bootstrap_runtime_preflight(): void
             || trim((string) config('payments.paystack_secret_key', '')) !== ''
             || trim((string) config('payments.katpay_secret_key', '')) !== ''
             || trim((string) config('payments.katpay_api_key', '')) !== ''
+            || trim((string) config('payments.zenithpay_bearer_token', '')) !== ''
         )
         && !in_array('curl', $required, true)
     ) {

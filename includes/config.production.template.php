@@ -130,7 +130,7 @@ return [
     'payments' => [
         'default_gateway'      => 'xixapay',
         'display_gateway_name' => 'XixaPay',
-        'active_funding_provider' => 'katpay',
+        'active_funding_provider' => 'zenithpay',
         'multi_provider_funding' => false,
 
         // XixaPay Virtual Account (LIVE)
@@ -141,6 +141,10 @@ return [
         'xixapay_bank_codes'  => ['20867'],
         'xixapay_webhook_url' => 'https://gemdata.com.ng/api/xixapay.php',
         'katpay_enabled'     => false,
+        'zenithpay_enabled'  => true,
+        'zenithpay_bearer_token' => '',               // FILL IN
+        'zenithpay_assign_url'   => 'https://zenithpay.ng/api/dedicated_account/assign',
+        'zenithpay_webhook_allowed_ips' => '195.110.59.12',
         'katpay_api_key'     => '',                    // FILL IN
         'katpay_secret_key'  => '',                    // FILL IN
         'katpay_base_url'    => 'https://api.katpay.co/v1',

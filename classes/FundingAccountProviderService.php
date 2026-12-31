@@ -8,13 +8,14 @@ use RuntimeException;
 
 class FundingAccountProviderService
 {
-    private const PROVIDERS = ['katpay', 'paystack', 'xixapay'];
+    private const PROVIDERS = ['zenithpay', 'katpay', 'paystack', 'xixapay'];
 
     public function __construct(
         private Database $db,
         private SettingsService $settings,
         private KatPayVirtualAccountService $katPay,
-        private PaystackDedicatedAccountService $paystack
+        private PaystackDedicatedAccountService $paystack,
+        private ZenithPayVirtualAccountService $zenithPay
     ) {
     }
 
@@ -22,10 +23,10 @@ class FundingAccountProviderService
     {
         $provider = strtolower(trim((string) $this->settings->get(
             'active_funding_provider',
-            (string) config('payments.active_funding_provider', 'katpay')
+            (string) config('payments.active_funding_provider', 'zenithpay')
         )));
 
-        return in_array($provider, self::PROVIDERS, true) ? $provider : 'katpay';
+        return in_array($provider, self::PROVIDERS, true) ? $provider : 'zenithpay';
     }
 
     public function multiProviderFunding(): bool
@@ -40,7 +41,7 @@ class FundingAccountProviderService
     {
         $provider = strtolower(trim($provider));
         $default = match ($provider) {
-            'katpay' => true,
+            'zenithpay' => true,
             default => false,
         };
 
@@ -73,7 +74,7 @@ class FundingAccountProviderService
         return $this->db->query(
             'SELECT * FROM user_funding_accounts
              WHERE user_id = :user_id AND provider IN (' . implode(', ', $placeholders) . ')
-             ORDER BY FIELD(provider, "katpay", "paystack", "xixapay"), id',
+             ORDER BY FIELD(provider, "zenithpay", "katpay", "paystack", "xixapay"), id',
             $params
         );
     }
@@ -97,19 +98,20 @@ class FundingAccountProviderService
     public function allAccountsForUser(int $userId): array
     {
         return $this->db->query(
-            'SELECT * FROM user_funding_accounts WHERE user_id = :user_id ORDER BY FIELD(provider, "katpay", "paystack", "xixapay"), id',
+            'SELECT * FROM user_funding_accounts WHERE user_id = :user_id ORDER BY FIELD(provider, "zenithpay", "katpay", "paystack", "xixapay"), id',
             ['user_id' => $userId]
         );
     }
 
-    public function ensureActiveAccountForUser(int $userId, bool $forceRetry = false, ?int $adminId = null): array
+    public function ensureActiveAccountForUser(int $userId, bool $forceRetry = false, ?int $adminId = null, ?string $bvn = null): array
     {
-        return $this->ensureAccountForProvider($this->activeProvider(), $userId, $forceRetry, $adminId);
+        return $this->ensureAccountForProvider($this->activeProvider(), $userId, $forceRetry, $adminId, $bvn);
     }
 
-    public function ensureAccountForProvider(string $provider, int $userId, bool $forceRetry = false, ?int $adminId = null): array
+    public function ensureAccountForProvider(string $provider, int $userId, bool $forceRetry = false, ?int $adminId = null, ?string $bvn = null): array
     {
         return match (strtolower(trim($provider))) {
+            'zenithpay' => $this->zenithPay->ensureAccountForUser($userId, $forceRetry, $adminId, $bvn),
             'katpay' => $this->katPay->ensureAccountForUser($userId, $forceRetry, $adminId),
             'paystack' => $this->paystack->ensureAccountForUser($userId, $forceRetry, $adminId),
             'xixapay' => throw new RuntimeException('XixaPay account generation requires a separate BVN/NIN flow and is not available from this button.'),

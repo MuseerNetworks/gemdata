@@ -17,24 +17,27 @@ if (is_post()) {
     }
 
     try {
+        $bvn = trim((string) ($_POST['bvn'] ?? ''));
         $existing = $fundingAccounts->getActiveAccountForUser((int) $user['id']);
         $account = $fundingAccounts->ensureActiveAccountForUser(
             (int) $user['id'],
-            !$existing || ($existing['status'] ?? '') !== 'assigned'
+            !$existing || ($existing['status'] ?? '') !== 'assigned',
+            null,
+            $bvn !== '' ? $bvn : null
         );
         if (($account['status'] ?? '') === 'assigned') {
             flash('success', 'Your funding account is ready.');
         } elseif (($account['status'] ?? '') === 'pending') {
             flash('success', 'We are preparing your funding account.');
         } else {
-            flash('error', 'We could not generate your funding account. Please contact support or try again.');
+            flash('error', (string) (($account['last_error_message'] ?? '') ?: 'We could not generate your funding account. Please contact support or try again.'));
         }
     } catch (Throwable $throwable) {
         app_logger()->warning('Funding account generation failed.', [
             'user_id' => $user['id'] ?? null,
             'error' => $throwable->getMessage(),
         ]);
-        flash('error', 'We could not generate your funding account. Please contact support or try again.');
+        flash('error', $throwable->getMessage() ?: 'We could not generate your funding account. Please contact support or try again.');
     }
 
     redirect(base_url('user/fund-wallet.php'));
@@ -42,6 +45,7 @@ if (is_post()) {
 
 $recentFunding = $payments->userFundingRequests((int) $user['id']);
 $walletBalance = app(\GemData\Classes\Wallet::class)->balance((int) $user['id']);
+$activeFundingProvider = $fundingAccounts->activeProvider();
 $displayAccounts = $fundingAccounts->displayAccountsForUser((int) $user['id']);
 $account = $fundingAccounts->primaryDisplayAccountForUser((int) $user['id']);
 $multiProviderFunding = $fundingAccounts->multiProviderFunding();
@@ -107,40 +111,33 @@ render_header('Fund Wallet', 'user');
                         $displayAccountName = (string) ($displayAccount['account_name'] ?? '');
                         $displayFullDetails = trim($displayBankName . "\n" . $displayAccountNumber . "\n" . $displayAccountName);
                         ?>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div class="user-premium-card rounded-2xl bg-gem-gray border border-gem-border p-4">
-                                <div class="text-[11px] text-gem-muted font-bold uppercase tracking-wider">Bank Name</div>
-                                <div class="text-[15px] font-bold text-gem-text mt-1"><?= e($displayBankName); ?></div>
-                            </div>
-                            <div class="user-premium-card rounded-2xl bg-gem-gray border border-gem-border p-4">
-                                <div class="text-[11px] text-gem-muted font-bold uppercase tracking-wider">Account Number</div>
-                                <div class="text-[15px] font-bold text-gem-text font-mono mt-1"><?= e($displayAccountNumber); ?></div>
-                            </div>
-                            <div class="user-premium-card rounded-2xl bg-gem-gray border border-gem-border p-4">
-                                <div class="text-[11px] text-gem-muted font-bold uppercase tracking-wider">Account Name</div>
-                                <div class="text-[15px] font-bold text-gem-text mt-1"><?= e($displayAccountName); ?></div>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button class="inline-flex items-center gap-2 bg-gem-blue hover:bg-gem-blueDk text-white text-[13px] font-bold px-4 py-2.5 rounded-xl shadow-panel" type="button" data-copy-value="<?= e($displayAccountNumber); ?>">
+                        <div class="rounded-2xl bg-gem-gray border border-gem-border px-4 py-3">
+                            <div class="text-[15px] font-extrabold text-gem-text"><?= e($displayBankName); ?></div>
+                            <div class="mt-1 flex items-center gap-2">
+                                <span class="text-[20px] font-mono font-extrabold tracking-tight text-gem-text"><?= e($displayAccountNumber); ?></span>
+                                <button class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gem-blue text-white hover:bg-gem-blueDk" type="button" aria-label="Copy account number" data-copy-value="<?= e($displayAccountNumber); ?>">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-                                Copy Account Number
-                            </button>
-                            <button class="inline-flex items-center gap-2 border border-gem-border text-gem-text text-[13px] font-bold px-4 py-2.5 rounded-xl hover:bg-gem-gray" type="button" data-copy-value="<?= e($displayFullDetails); ?>">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-                                Copy Full Details
-                            </button>
+                                </button>
+                            </div>
+                            <div class="mt-0.5 text-[12px] text-gem-muted"><?= e($displayAccountName); ?></div>
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <p class="text-[12px] text-gem-muted mt-4">Webhook wallet crediting remains disabled until the real funding payload is reviewed.</p>
+                <p class="text-[12px] text-gem-muted mt-4">Transfers to your dedicated virtual account credit your wallet automatically once confirmed.</p>
             <?php else: ?>
                 <div class="user-empty-state rounded-2xl bg-gem-gray border border-gem-border p-4 text-[13px] text-gem-muted">
-                    <?= $status === 'failed' ? 'We could not generate your funding account. Please contact support or try again.' : 'Generate a funding account to receive bank transfer details.'; ?>
+                    <?= $status === 'failed' ? 'We could not generate your funding account. Please check your details and try again.' : 'Generate a funding account to receive bank transfer details.'; ?>
                 </div>
-                <form method="post" class="mt-4">
+                <form method="post" class="mt-4 space-y-3">
                     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()); ?>">
                     <input type="hidden" name="action" value="generate_funding_account">
+                    <?php if ($activeFundingProvider === 'zenithpay'): ?>
+                        <div>
+                            <label class="block text-[12px] font-bold text-gem-text mb-1" for="funding-bvn">11-Digit BVN (Required by ZenithPay)</label>
+                            <input class="w-full rounded-xl border border-gem-border bg-white px-3 py-2 text-[13px] font-mono" id="funding-bvn" name="bvn" type="text" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" placeholder="Enter your 11-digit BVN" required>
+                            <p class="text-[11px] text-gem-muted mt-1">Used only to verify and assign your virtual account. Not stored on GemData.</p>
+                        </div>
+                    <?php endif; ?>
                     <button class="inline-flex items-center gap-2 bg-gem-blue hover:bg-gem-blueDk text-white text-[13px] font-bold px-4 py-2.5 rounded-xl shadow-panel" type="submit">
                         Generate Funding Account
                     </button>

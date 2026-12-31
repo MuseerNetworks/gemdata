@@ -70,14 +70,54 @@ const ScreenWallet = {
             `).join('');
           } else {
             container.innerHTML = `
-              <div style="font-size: 0.85rem; color: var(--color-text-muted); background: var(--color-surface); border: 1px solid var(--color-border); padding: 16px; border-radius: var(--radius-md); text-align: center;">
-                No dynamic funding account assigned yet. Contact admin.
+              <div style="background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 18px; box-shadow: var(--shadow-sm);">
+                <div style="font-size: 0.92rem; font-weight: 800; color: var(--color-text); margin-bottom: 6px;">Generate Virtual Account</div>
+                <p style="font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 14px;">Enter your 11-digit BVN to receive your dedicated bank transfer account.</p>
+                <div id="wallet-generate-feedback"></div>
+                <form id="wallet-generate-form" style="display: flex; flex-direction: column; gap: 12px;">
+                  <input class="form-control" type="text" id="wallet-bvn-input" inputmode="numeric" pattern="[0-9]{11}" maxlength="11" required placeholder="11-digit BVN">
+                  <button class="btn-primary" type="submit" id="wallet-generate-btn">Generate Funding Account</button>
+                </form>
               </div>
             `;
+            document.getElementById('wallet-generate-form')?.addEventListener('submit', (e) => this.handleGenerate(e));
           }
         }
       } catch (err) {
         console.error('Failed to render wallet accounts:', err);
+      }
+    }
+  },
+
+  async handleGenerate(e) {
+    e.preventDefault();
+    const feedback = document.getElementById('wallet-generate-feedback');
+    const btn = document.getElementById('wallet-generate-btn');
+    const bvn = document.getElementById('wallet-bvn-input')?.value?.trim() || '';
+
+    if (!/^\d{11}$/.test(bvn)) {
+      if (feedback) feedback.innerHTML = '<div class="alert alert-danger">Enter a valid 11-digit BVN.</div>';
+      return;
+    }
+
+    if (feedback) feedback.innerHTML = '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Generating Account...';
+    }
+
+    const res = await Api.post('/user/generate-funding-account.php', { bvn });
+    if (res.success) {
+      const dash = await Api.get('/user/dashboard.php');
+      if (dash.success) {
+        localStorage.setItem('gemdata_dashboard_cache', JSON.stringify(dash.data));
+      }
+      this.loadData();
+    } else {
+      if (feedback) feedback.innerHTML = `<div class="alert alert-danger">${App.escapeHtml(res.message || 'Unable to generate account.')}</div>`;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Generate Funding Account';
       }
     }
   },

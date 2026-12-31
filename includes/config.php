@@ -24,7 +24,7 @@ $config = [
         'provider_log_to_file' => true,
         'provider_log_file' => dirname(__DIR__) . '/storage/logs/provider.log',
         'required_extensions' => ['json', 'pdo_mysql'],
-        'maintenance_bypass_paths' => ['/admin/', '/api/xixapay.php', '/api/paystack.php', '/api/katpay.php'],
+        'maintenance_bypass_paths' => ['/admin/', '/api/xixapay.php', '/api/paystack.php', '/api/katpay.php', '/api/zenithpay.php'],
     ],
     'db' => [
         'host' => '127.0.0.1',
@@ -124,7 +124,7 @@ $config = [
     ],
     'webhooks' => [
         'shared_secret' => '',
-        'allowed_sources' => ['xixapay', 'paystack', 'katpay'],
+        'allowed_sources' => ['xixapay', 'paystack', 'katpay', 'zenithpay'],
     ],
     'security' => [
         'admin_2fa_enabled' => false,
@@ -136,7 +136,11 @@ $config = [
     'payments' => [
         'default_gateway' => 'paystack',
         'display_gateway_name' => 'Paystack',
-        'active_funding_provider' => 'katpay',
+        'active_funding_provider' => 'zenithpay',
+        'zenithpay_enabled' => false,
+        'zenithpay_bearer_token' => '',
+        'zenithpay_assign_url' => 'https://zenithpay.ng/api/dedicated_account/assign',
+        'zenithpay_webhook_allowed_ips' => '195.110.59.12',
         'multi_provider_funding' => false,
         'auto_verify_mock_funding' => false,
         'xixapay_api_key' => '',
