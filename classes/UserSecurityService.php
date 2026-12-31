@@ -369,10 +369,13 @@ class UserSecurityService
                 'UPDATE user_password_reset_tokens SET used_at = NOW() WHERE user_id = :user_id AND used_at IS NULL',
                 ['user_id' => $userId]
             );
-            $this->db->execute(
-                'DELETE FROM mobile_device_tokens WHERE user_id = :user_id',
-                ['user_id' => $userId]
-            );
+            $hasMobileTokensTable = (bool) $this->db->first("SHOW TABLES LIKE 'mobile_device_tokens'");
+            if ($hasMobileTokensTable) {
+                $this->db->execute(
+                    'DELETE FROM mobile_device_tokens WHERE user_id = :user_id',
+                    ['user_id' => $userId]
+                );
+            }
             $this->db->commit();
         } catch (Throwable $throwable) {
             $this->db->rollBack();
