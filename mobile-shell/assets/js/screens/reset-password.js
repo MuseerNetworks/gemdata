@@ -108,6 +108,11 @@ const ScreenResetPassword = {
       localStorage.removeItem('gemdata_refresh_token');
       localStorage.removeItem('gemdata_user_cache');
       localStorage.removeItem('gemdata_dashboard_cache');
+      if (window.BiometricsEngine) {
+        await BiometricsEngine.disable();
+      } else {
+        localStorage.removeItem('gemdata_biometric_enabled');
+      }
       Router.navigate('#/login?reset=1');
     } else {
       feedback.innerHTML = `<div class="alert alert-danger" role="alert">${App.escapeHtml(result.message || 'Unable to reset password.')}</div>`;

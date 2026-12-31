@@ -8,9 +8,7 @@ const BiometricsEngine = {
 
     try {
       const result = await BiometricAuth.checkBiometry();
-      // biometryType === 0 means BiometryType.none (no biometric hardware / not enrolled)
-      // deviceIsSecure must be true (screen lock is configured)
-      return result.biometryType !== 0 && result.deviceIsSecure === true;
+      return result.isAvailable === true && result.deviceIsSecure === true;
     } catch (e) {
       console.warn('[BiometricsEngine] checkBiometry error:', e);
       return false;
@@ -60,7 +58,8 @@ const BiometricsEngine = {
       return true;
     } catch (e) {
       // User cancelled or biometric failed
-      if (e && e.code !== 10) { // 10 = user cancelled — don't alert on cancel
+      const code = String(e?.code || '');
+      if (code !== 'userCancel' && code !== 'systemCancel' && code !== 'userFallback' && e?.code !== 10) {
         console.error('[BiometricsEngine] enable error:', e);
         alert('Biometric enrollment failed. Please try again.');
       }
