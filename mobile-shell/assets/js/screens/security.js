@@ -102,17 +102,23 @@ const ScreenSecurity = {
     document.getElementById('password-form').addEventListener('submit', (e) => this.handlePasswordSubmit(e));
     document.getElementById('pin-form').addEventListener('submit', (e) => this.handlePinSubmit(e));
 
-    // Setup Biometrics view if hardware is available
-    if (window.BiometricsEngine) {
-      const available = await BiometricsEngine.isAvailable();
-      if (available) {
-        document.getElementById('biometric-settings-card').style.display = 'block';
-        document.getElementById('biometric-divider').style.display = 'block';
+    // Setup Biometrics view inside Capacitor native app
+    if (window.Capacitor && window.BiometricsEngine) {
+      const info = await BiometricsEngine.getAvailability();
+      const card = document.getElementById('biometric-settings-card');
+      const divider = document.getElementById('biometric-divider');
+      const toggle = document.getElementById('biometric-toggle');
+      const statusText = document.getElementById('biometric-status-text');
 
-        const toggle = document.getElementById('biometric-toggle');
-        const statusText = document.getElementById('biometric-status-text');
+      if (card) card.style.display = 'block';
+      if (divider) divider.style.display = 'block';
+
+      if (!info.available) {
+        toggle.checked = false;
+        toggle.disabled = true;
+        statusText.textContent = info.reason || 'Unavailable (enroll fingerprint/face in device settings)';
+      } else {
         const isEnabled = localStorage.getItem('gemdata_biometric_enabled') === '1';
-
         toggle.checked = isEnabled;
         statusText.textContent = isEnabled ? 'Enabled' : 'Disabled';
 
@@ -128,7 +134,9 @@ const ScreenSecurity = {
         });
 
         document.getElementById('biometric-confirm-btn').addEventListener('click', async () => {
-          const password = document.getElementById('biometric-verify-password').value.trim();
+          const passwordInput = document.getElementById('biometric-verify-password');
+          const confirmBtn = document.getElementById('biometric-confirm-btn');
+          const password = passwordInput.value;
           if (!password) {
             alert('Please enter your account password.');
             return;
@@ -140,11 +148,37 @@ const ScreenSecurity = {
             return;
           }
 
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Verifying...';
+          let verified = false;
+          try {
+            const deviceId = localStorage.getItem('gemdata_device_id') || 'biometric_verify';
+            const check = await Api.post('/auth/login.php', {
+              email: userCache.email,
+              password,
+              device_id: deviceId,
+            });
+            verified = Boolean(check?.success);
+            if (!verified) {
+              alert(check?.message || 'Incorrect account password.');
+            }
+          } catch (_) {
+            alert('Unable to verify password. Check your connection.');
+          } finally {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Confirm & Link';
+          }
+
+          if (!verified) {
+            toggle.checked = false;
+            return;
+          }
+
           const success = await BiometricsEngine.enable(userCache.email, password);
           if (success) {
             statusText.textContent = 'Enabled';
             document.getElementById('biometric-auth-prompt').style.display = 'none';
-            document.getElementById('biometric-verify-password').value = '';
+            passwordInput.value = '';
           } else {
             toggle.checked = false;
           }
