@@ -2606,6 +2606,51 @@ const setupPurchasePageBackNavigation = () => {
     }, { once: true });
 };
 
+const setupWebIdleTimeout = () => {
+    if (window.Capacitor) return;
+    const section = document.body?.dataset?.appSection || '';
+    if (section !== 'user' && section !== 'admin') return;
+
+    const IDLE_LIMIT_MS = 15 * 60 * 1000;
+    const STORAGE_KEY = `gemdata_${section}_last_activity_at`;
+    const now = Date.now();
+    try {
+        localStorage.setItem(STORAGE_KEY, String(now));
+    } catch (_) {}
+
+    let lastWrite = now;
+    const recordActivity = () => {
+        const current = Date.now();
+        if (current - lastWrite < 10000) return;
+        lastWrite = current;
+        try {
+            localStorage.setItem(STORAGE_KEY, String(current));
+        } catch (_) {}
+    };
+
+    ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach((evt) => {
+        window.addEventListener(evt, recordActivity, { passive: true });
+    });
+
+    const checkIdle = () => {
+        let last = lastWrite;
+        try {
+            const stored = Number(localStorage.getItem(STORAGE_KEY) || 0);
+            if (stored > 0) last = stored;
+        } catch (_) {}
+        if (Date.now() - last >= IDLE_LIMIT_MS) {
+            window.location.reload();
+        }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            checkIdle();
+        }
+    });
+    window.setInterval(checkIdle, 30000);
+};
+
 const initializeGemDataApp = () => {
     document.body.dataset.standalone = (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) ? 'true' : 'false';
     setupTheme();
@@ -2633,6 +2678,7 @@ const initializeGemDataApp = () => {
     setupPurchasePageBackNavigation();
     setupBottomSheetSelectors();
     setupPurchaseModal();
+    setupWebIdleTimeout();
     setupServiceWorker();
     replayOfflineQueue();
     setupSkeletonReadiness();

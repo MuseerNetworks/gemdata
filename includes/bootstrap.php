@@ -32,8 +32,9 @@ if (
     exit;
 }
 
+ini_set('session.gc_maxlifetime', (string) max(300, (int) config('app.session_timeout_seconds', 900)));
 session_set_cookie_params([
-    'lifetime' => 0,
+    'lifetime' => max(300, (int) config('app.session_timeout_seconds', 900)),
     'path' => '/',
     'domain' => '',
     'secure' => (bool) config('session.secure_cookie', is_https_request()) && is_https_request(),

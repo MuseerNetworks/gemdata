@@ -52,6 +52,7 @@ function require_user(): array
         redirect(base_url('user/login.php'));
     }
     $_SESSION['last_activity_at'] = time();
+    refresh_session_cookie_ttl();
     return $user;
 }
 
@@ -67,6 +68,7 @@ function require_admin(): array
         redirect(base_url('admin/login.php'));
     }
     $_SESSION['last_activity_at'] = time();
+    refresh_session_cookie_ttl();
     $currentScript = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
     if ((int) ($admin['force_password_change'] ?? 0) === 1 && $currentScript !== 'change-password.php') {
         redirect(base_url('admin/change-password.php'));
@@ -88,6 +90,27 @@ function require_permission(string $permission): array
     return $admin;
 }
 
+function session_timeout_seconds(): int
+{
+    return max(300, (int) config('app.session_timeout_seconds', config('session.timeout_seconds', 900)));
+}
+
+function refresh_session_cookie_ttl(): void
+{
+    if (PHP_SAPI === 'cli' || headers_sent() || !ini_get('session.use_cookies')) {
+        return;
+    }
+    $params = session_get_cookie_params();
+    setcookie(session_name(), session_id(), [
+        'expires' => time() + session_timeout_seconds(),
+        'path' => $params['path'] ?: '/',
+        'domain' => $params['domain'] ?: '',
+        'secure' => (bool) $params['secure'],
+        'httponly' => (bool) $params['httponly'],
+        'samesite' => $params['samesite'] ?: 'Lax',
+    ]);
+}
+
 function session_timed_out(): bool
 {
     $lastActivity = (int) ($_SESSION['last_activity_at'] ?? 0);
@@ -95,5 +118,5 @@ function session_timed_out(): bool
         return false;
     }
 
-    return (time() - $lastActivity) > (int) config('session.timeout_seconds', 1800);
+    return (time() - $lastActivity) > session_timeout_seconds();
 }

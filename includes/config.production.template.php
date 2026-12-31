@@ -36,7 +36,7 @@ return [
         'trusted_proxies'           => ['127.0.0.1'],              // cPanel/LiteSpeed reverse proxy
 
         // Session security
-        'session_timeout_seconds'   => 1800,                       // 30 min idle timeout
+        'session_timeout_seconds'   => 900,                        // 15 min idle timeout
         'admin_login_attempt_limit' => 5,                          // max failed admin logins
         'admin_login_attempt_window_minutes' => 15,
         'user_login_attempt_limit'  => 10,
