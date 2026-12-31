@@ -40,8 +40,10 @@ const Api = {
       clearTimeout(timeoutId);
       const payload = await response.json().catch(() => ({}));
 
-      // Intercept expired or invalid session state
-      if (response.status === 401) {
+      const isPublicAuthEndpoint = /\/auth\/(login|register|forgot-password|verify-reset-otp|reset-password)\.php$/i.test(url.split('?')[0]);
+
+      // Intercept expired or invalid session state (skip for public auth endpoints like login)
+      if (response.status === 401 && !isPublicAuthEndpoint) {
         // Clear local credentials cache
         localStorage.removeItem('gemdata_user_cache');
         localStorage.removeItem('gemdata_dashboard_cache');
