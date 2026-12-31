@@ -3,7 +3,7 @@
  * Production-safe: paths relative to domain root (/), not /gemdata/
  * Bumped to v8 to refresh mobile runtime and service hub assets.
  */
-const VERSION = 'gemdata-pwa-v8';
+const VERSION = 'gemdata-pwa-v9';
 const ASSET_CACHE = `${VERSION}-assets`;
 const PAGE_CACHE  = `${VERSION}-pages`;
 
@@ -137,7 +137,7 @@ self.addEventListener('fetch', (event) => {
 // ─── Cache strategies ─────────────────────────────────────────────────────
 async function cacheFirst(request) {
   const cache  = await caches.open(ASSET_CACHE);
-  const cached = await cache.match(request, { ignoreSearch: true });
+  const cached = await cache.match(request);
   if (cached) return cached;
 
   try {
