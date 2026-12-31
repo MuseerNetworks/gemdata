@@ -1791,27 +1791,53 @@ const setupReceiptActions = (scope = document) => {
     });
 
     const shell = scope.querySelector('.receipt-svg-shell');
+    const svg = shell?.querySelector('svg');
     const rawRef = shell?.dataset.receiptReference || 'receipt';
     const safeRef = rawRef.replace(/[^A-Z0-9_-]/gi, '') || 'receipt';
     const pngFilename = `gemdata-receipt-${safeRef}.png`;
 
+    // Pre-render PNG on page load so Save/Share execute synchronously inside the
+    // click handler without losing transient user-gesture activation.
+    let cachedPngBlob = null;
+    let pngPromise = null;
+    const getPngBlob = () => {
+        if (cachedPngBlob) return Promise.resolve(cachedPngBlob);
+        if (!svg) return Promise.reject(new Error('Missing receipt SVG'));
+        if (!pngPromise) {
+            pngPromise = receiptSvgToPngBlob(svg, 3).then((blob) => {
+                cachedPngBlob = blob;
+                return blob;
+            });
+        }
+        return pngPromise;
+    };
+    if (svg) {
+        getPngBlob().catch((err) => console.warn('Receipt PNG pre-render failed', err));
+    }
+
     scope.querySelectorAll('.receipt-image-button').forEach((btn) => {
         if (btn.dataset.receiptImageBound === 'true') return;
         btn.dataset.receiptImageBound = 'true';
-        btn.addEventListener('click', async () => {
-            const svg = scope.querySelector('.receipt-svg-shell svg');
+        btn.addEventListener('click', () => {
             if (!svg) return;
-            const originalLabel = btn.innerHTML;
-            btn.disabled = true;
-            try {
-                const pngBlob = await receiptSvgToPngBlob(svg, 3);
+            const handleBlob = (pngBlob) => {
                 triggerBlobDownload(pngBlob, pngFilename);
-            } catch (error) {
-                console.warn('Receipt PNG export failed', error);
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = originalLabel;
+                const prev = btn.innerHTML;
+                btn.textContent = 'Image Saved';
+                setTimeout(() => { btn.innerHTML = prev; }, 2000);
+            };
+            if (cachedPngBlob) {
+                handleBlob(cachedPngBlob);
+                return;
             }
+            btn.disabled = true;
+            getPngBlob()
+                .then(handleBlob)
+                .catch((error) => {
+                    console.warn('Receipt PNG export failed', error);
+                    alert('Could not generate receipt image. Please try Download PDF.');
+                })
+                .finally(() => { btn.disabled = false; });
         });
     });
 
@@ -1820,10 +1846,7 @@ const setupReceiptActions = (scope = document) => {
         btn.dataset.receiptShareBound = 'true';
         if (window.Capacitor?.Plugins?.Share) return;
         btn.addEventListener('click', async () => {
-            const svg = scope.querySelector('.receipt-svg-shell svg');
-            btn.disabled = true;
-            try {
-                const pngBlob = svg ? await receiptSvgToPngBlob(svg, 3) : null;
+            const shareWithBlob = async (pngBlob) => {
                 const file = pngBlob ? new File([pngBlob], pngFilename, { type: 'image/png' }) : null;
                 if (file && navigator.share && navigator.canShare?.({ files: [file] })) {
                     await navigator.share({
@@ -1831,20 +1854,45 @@ const setupReceiptActions = (scope = document) => {
                         text: `GemData Transaction Receipt (${rawRef})`,
                         files: [file],
                     });
-                } else if (navigator.share) {
+                    return;
+                }
+                if (navigator.share) {
                     await navigator.share({
                         title: 'GemData Receipt',
                         text: `GemData Transaction Receipt (${rawRef})`,
                         url: window.location.href,
                     });
-                } else if (pngBlob) {
+                    return;
+                }
+                if (pngBlob) {
                     triggerBlobDownload(pngBlob, pngFilename);
-                } else if (navigator.clipboard) {
+                }
+                if (navigator.clipboard) {
                     await navigator.clipboard.writeText(window.location.href);
+                    const prev = btn.innerHTML;
                     btn.textContent = 'Link Copied';
+                    setTimeout(() => { btn.innerHTML = prev; }, 2000);
+                }
+            };
+
+            try {
+                if (cachedPngBlob) {
+                    await shareWithBlob(cachedPngBlob);
+                } else {
+                    btn.disabled = true;
+                    const pngBlob = svg ? await getPngBlob().catch(() => null) : null;
+                    await shareWithBlob(pngBlob);
                 }
             } catch (error) {
-                if (error?.name !== 'AbortError') console.warn('Receipt share failed', error);
+                if (error?.name !== 'AbortError') {
+                    console.warn('Receipt share failed', error);
+                    if (cachedPngBlob) {
+                        triggerBlobDownload(cachedPngBlob, pngFilename);
+                    } else if (navigator.clipboard) {
+                        navigator.clipboard.writeText(window.location.href).catch(() => {});
+                        btn.textContent = 'Link Copied';
+                    }
+                }
             } finally {
                 btn.disabled = false;
             }
