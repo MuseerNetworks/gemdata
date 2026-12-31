@@ -114,3 +114,5 @@ const ScreenResetPassword = {
     }
   }
 };
+
+window.ScreenResetPassword = ScreenResetPassword;

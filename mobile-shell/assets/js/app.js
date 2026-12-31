@@ -380,6 +380,15 @@ const App = {
     }
   },
 
+  escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
   // Clean sign out and redirection
   async logout() {
     if (confirm('Are you sure you want to sign out?')) {

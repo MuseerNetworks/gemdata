@@ -163,3 +163,5 @@ const ScreenForgotPassword = {
     }
   }
 };
+
+window.ScreenForgotPassword = ScreenForgotPassword;

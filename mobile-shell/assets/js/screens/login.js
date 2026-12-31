@@ -56,8 +56,8 @@ const ScreenLogin = {
           <div class="form-group">
             <label class="form-label" for="login-password">Password</label>
             <input class="form-control" type="password" id="login-password" required placeholder="Enter password" autocomplete="current-password">
-            <div style="text-align: right; margin-top: 6px;">
-              <a href="#/forgot-password" style="color: var(--color-primary); font-size: 0.85rem; font-weight: 700; text-decoration: none;">Forgot password?</a>
+            <div style="text-align: right; margin-top: 4px;">
+              <a id="login-forgot-link" href="#/forgot-password" style="display: inline-block; padding: 8px 4px; color: var(--color-primary); font-size: 0.85rem; font-weight: 700; text-decoration: none;">Forgot password?</a>
             </div>
           </div>
 
@@ -74,6 +74,10 @@ const ScreenLogin = {
     `;
 
     document.getElementById('login-form').addEventListener('submit', (e) => this.handleSubmit(e));
+    document.getElementById('login-forgot-link')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      Router.navigate('#/forgot-password');
+    });
 
     if (isBioEnabled) {
       document.getElementById('login-biometric').addEventListener('click', () => this.handleBiometricLogin());
