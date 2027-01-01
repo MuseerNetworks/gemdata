@@ -92,6 +92,26 @@ const ScreenSecurity = {
               </button>
             </form>
           </div>
+
+          <hr style="border: 0; border-top: 1px solid var(--color-border);">
+
+          <!-- Delete Account Section (Store Compliance) -->
+          <div>
+            <h3 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 4px; color: var(--color-danger);">Delete Account</h3>
+            <p style="font-size: 0.82rem; color: var(--color-text-muted); margin-bottom: 16px;">Permanently deactivate your GemData account and remove personal profile details. Ensure your wallet balance is NGN 0.00 first.</p>
+            <div id="delete-account-feedback"></div>
+
+            <form id="delete-account-form" style="display: flex; flex-direction: column; gap: 14px;">
+              <div class="form-group">
+                <label class="form-label" for="delete-account-password">Confirm Password</label>
+                <input class="form-control" type="password" id="delete-account-password" required placeholder="Enter your current password">
+              </div>
+
+              <button class="btn-primary" type="submit" id="delete-account-submit" style="background: var(--color-danger); box-shadow: 0 8px 24px hsla(350, 89%, 60%, 0.25);">
+                Delete My Account
+              </button>
+            </form>
+          </div>
         </main>
 
         ${App.renderNavigation('#/profile')}
@@ -101,6 +121,7 @@ const ScreenSecurity = {
     // Hook listeners
     document.getElementById('password-form').addEventListener('submit', (e) => this.handlePasswordSubmit(e));
     document.getElementById('pin-form').addEventListener('submit', (e) => this.handlePinSubmit(e));
+    document.getElementById('delete-account-form')?.addEventListener('submit', (e) => this.handleDeleteAccount(e));
 
     // Setup Biometrics view inside Capacitor native app
     if (window.Capacitor && window.BiometricsEngine) {
@@ -267,6 +288,46 @@ const ScreenSecurity = {
       }
       feedback.innerHTML = `<div class="alert alert-danger">${errMsg}</div>`;
     }
+  },
+
+  async handleDeleteAccount(e) {
+    e.preventDefault();
+    const feedback = document.getElementById('delete-account-feedback');
+    const submitBtn = document.getElementById('delete-account-submit');
+    const password = document.getElementById('delete-account-password')?.value || '';
+
+    if (!password) {
+      feedback.innerHTML = '<div class="alert alert-danger">Please enter your password.</div>';
+      return;
+    }
+
+    if (!confirm('Are you sure you want to permanently delete your GemData account? This cannot be undone.')) {
+      return;
+    }
+
+    feedback.innerHTML = '';
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Deleting Account...';
+
+    const response = await Api.post('/user/delete-account.php', { password });
+    if (response.success) {
+      localStorage.removeItem('gemdata_refresh_token');
+      localStorage.removeItem('gemdata_user_cache');
+      localStorage.removeItem('gemdata_dashboard_cache');
+      localStorage.removeItem('gemdata_known_user');
+      if (window.BiometricsEngine) {
+        await BiometricsEngine.disable();
+      } else {
+        localStorage.removeItem('gemdata_biometric_enabled');
+      }
+      alert(response.message || 'Your account has been permanently deleted.');
+      Router.navigate('#/login?mode=password');
+      return;
+    }
+
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Delete My Account';
+    feedback.innerHTML = `<div class="alert alert-danger">${App.escapeHtml(response.message || 'Unable to delete account.')}</div>`;
   },
 
   unmount() {

@@ -42,7 +42,7 @@ const ScreenProfile = {
             <div class="menu-card" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 18px; cursor: pointer;" onclick="Router.navigate('#/security')">
               <div>
                 <div style="font-size: 0.88rem; font-weight: 800;">Account & PIN Security</div>
-                <div style="font-size: 0.75rem; color: var(--color-text-muted); margin-top: 1px;">Update password and Wallet PIN</div>
+                <div style="font-size: 0.75rem; color: var(--color-text-muted); margin-top: 1px;">Password, PIN, biometrics &amp; account deletion</div>
               </div>
               <span style="color: var(--color-text-muted); font-size: 0.88rem;">&gt;</span>
             </div>
