@@ -45,8 +45,16 @@ const ScreenLogin = {
     const padHtml = keys.map((k) => {
       if (k === 'bio') {
         return `<button type="button" id="passcode-bio-btn" aria-label="Biometric Sign In" style="height: 62px; border: 0; background: transparent; color: ${isBioEnabled ? 'var(--color-primary)' : 'var(--color-text-muted)'}; opacity: ${isBioEnabled ? '1' : '0.45'}; display: grid; place-items: center; cursor: pointer;">
-          <svg style="width: 30px; height: 30px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 009 11a5 5 0 00-10 0c0 1.905.39 3.717 1.096 5.368M20.9 8a9 9 0 01.1 2.9c0 .77-.087 1.53-.25 2.27m-.57-3.07a3 3 0 11-4.9-2.51m5.302-3.736A9.001 9.001 0 0012 3a9 9 0 00-7.043 3.42"/>
+          <svg style="width: 30px; height: 30px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+            <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+            <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+            <path d="M2 12a10 10 0 0 1 18-6"/>
+            <path d="M2 16h.01"/>
+            <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+            <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+            <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+            <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
           </svg>
         </button>`;
       }
@@ -217,8 +225,16 @@ const ScreenLogin = {
             Sign In
           </button>
           <button type="button" id="login-biometric" class="btn-primary" style="width: 54px; padding: 0; display: grid; place-items: center; background: var(--color-surface-soft); color: var(--color-primary); border: 2px solid var(--color-primary-soft); border-radius: var(--radius-md); transition: background-color 0.2s;">
-            <svg style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 009 11a5 5 0 00-10 0c0 1.905.39 3.717 1.096 5.368M20.9 8a9 9 0 01.1 2.9c0 .77-.087 1.53-.25 2.27m-.57-3.07a3 3 0 11-4.9-2.51m5.302-3.736A9.001 9.001 0 0012 3a9 9 0 00-7.043 3.42"/>
+            <svg style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+              <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+              <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+              <path d="M2 12a10 10 0 0 1 18-6"/>
+              <path d="M2 16h.01"/>
+              <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+              <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+              <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+              <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
             </svg>
           </button>
         </div>
